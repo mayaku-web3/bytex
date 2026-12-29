@@ -1,5 +1,9 @@
 name: Quick start (Ubuntu)
 
+# Ubuntu counterpart of the macOS "Hackathon quick start and live venues"
+# job in ci.yml. examples/Bytex.QuickStart does not exist on main, so the
+# EMA backtest uses examples/Bytex.Examples (backtest-ema-cross) and the
+# live venue check uses the Bytex.Adapters.Tests.Live venue tests.
 on:
   workflow_dispatch:
 
@@ -10,7 +14,7 @@ jobs:
   hackathon-ubuntu:
     name: Hackathon quick start and live venues (Ubuntu)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
@@ -27,18 +31,24 @@ jobs:
           uname -a | tee "$RUNNER_TEMP/hackathon-results/ubuntu.txt"
           dotnet --info | tee "$RUNNER_TEMP/hackathon-results/dotnet-info.txt"
       - name: Restore quick start
-        run: dotnet restore examples/Bytex.QuickStart/Bytex.QuickStart.csproj --locked-mode
+        run: dotnet restore examples/Bytex.Examples/Bytex.Examples.csproj --locked-mode
       - name: Run deterministic EMA backtest
         shell: bash
         run: |
-          dotnet run --project examples/Bytex.QuickStart --no-restore -- --backtest \
+          dotnet run --project examples/Bytex.Examples --no-restore -- backtest-ema-cross \
             | tee "$RUNNER_TEMP/hackathon-results/backtest.txt"
       - name: Check live public venues
+        if: always()
         shell: bash
+        env:
+          BYTEX_LIVE_VENUE_TESTS: "1"
         run: |
-          dotnet run --project examples/Bytex.QuickStart --no-restore -- --venues \
+          dotnet test tests/Bytex.Adapters.Tests/Bytex.Adapters.Tests.csproj -c Release \
+            --filter "FullyQualifiedName~Bytex.Adapters.Tests.Live" \
+            --nologo --logger "console;verbosity=detailed" \
             | tee "$RUNNER_TEMP/hackathon-results/venues.txt"
       - name: Run live integration tests
+        if: always()
         shell: bash
         env:
           BYTEX_LIVE_TESTS: "1"
