@@ -1,0 +1,55 @@
+name: Quick start (Ubuntu)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hackathon-ubuntu:
+    name: Hackathon quick start and live venues (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      NUGET_XMLDOC_MODE: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Record runner and SDK
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/hackathon-results"
+          uname -a | tee "$RUNNER_TEMP/hackathon-results/ubuntu.txt"
+          dotnet --info | tee "$RUNNER_TEMP/hackathon-results/dotnet-info.txt"
+      - name: Restore quick start
+        run: dotnet restore examples/Bytex.QuickStart/Bytex.QuickStart.csproj --locked-mode
+      - name: Run deterministic EMA backtest
+        shell: bash
+        run: |
+          dotnet run --project examples/Bytex.QuickStart --no-restore -- --backtest \
+            | tee "$RUNNER_TEMP/hackathon-results/backtest.txt"
+      - name: Check live public venues
+        shell: bash
+        run: |
+          dotnet run --project examples/Bytex.QuickStart --no-restore -- --venues \
+            | tee "$RUNNER_TEMP/hackathon-results/venues.txt"
+      - name: Run live integration tests
+        shell: bash
+        env:
+          BYTEX_LIVE_TESTS: "1"
+        run: |
+          dotnet test tests/Bytex.Live.Tests/Bytex.Live.Tests.csproj -c Release \
+            --nologo --logger "console;verbosity=detailed" \
+            | tee "$RUNNER_TEMP/hackathon-results/live-tests.txt"
+      - name: Upload quick-start results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hackathon-ubuntu-results
+          path: ${{ runner.temp }}/hackathon-results
+          if-no-files-found: warn
